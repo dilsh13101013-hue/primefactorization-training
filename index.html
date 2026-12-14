@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>4桁合成数 素因数分解スワイプ暗記帳</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+            mono: ['"Inter"', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 基本スタイルとタッチ操作の最適化 */
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+
+    /* 数字の等幅表示 */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* スワイプカード専用スタイル */
+    .swipe-card {
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+      will-change: transform, opacity;
+      box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+    }
+
+    /* 答え表示時のポップアニメーション */
+    @keyframes revealAnswer {
+      0% {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-reveal {
+      animation: revealAnswer 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 新しいカード登場アニメーション */
+    @keyframes cardEnter {
+      0% {
+        opacity: 0;
+        transform: translateX(36px) scale(0.96);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+    .animate-card-enter {
+      animation: cardEnter 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 前のカードに戻るアニメーション */
+    @keyframes cardEnterPrev {
+      0% {
+        opacity: 0;
+        transform: translateX(-36px) scale(0.96);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+    .animate-card-enter-prev {
+      animation: cardEnterPrev 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* スクロールバーのカスタマイズ */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-slate-50 text-slate-900">
+
+  <!-- ==================== 1. 設定 / ホーム画面 ==================== -->
+  <div id="setup-screen" class="w-full max-w-xl mx-auto px-4 py-6 sm:py-10 flex-1 flex flex-col">
+    <!-- ヘッダータイトル -->
+    <header class="mb-6 text-center sm:text-left">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold tracking-wide mb-2 border border-indigo-100">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+        </svg>
+        4桁合成数 素因数分解トレーニング
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
+        素因数分解 スワイプ暗記帳
+      </h1>
+      <p class="text-sm text-slate-500 mt-1">
+        大きな素因数のみを持つ4桁の合成数をスワイプで反復練習
+      </p>
+    </header>
+
+    <!-- メイン設定カード -->
+    <main class="space-y-5 flex-1">
+      <!-- セクション1: 最小素因数の条件 -->
+      <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <label class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+            最小素因数の条件
+          </label>
+          <span id="total-pool-badge" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full tabular-nums">
+            全666個
+          </span>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" id="btn-min-17" onclick="setMinPrime(17)"
+            class="p-3 rounded-xl border-2 text-left transition-all cursor-pointer border-indigo-600 bg-indigo-50/60 text-indigo-950">
+            <div class="font-extrabold text-sm sm:text-base flex items-center justify-between">
+              <span>17以上</span>
+              <span class="text-xs font-bold px-1.5 py-0.5 rounded bg-indigo-600 text-white">標準</span>
+            </div>
+            <div class="text-xs text-slate-500 mt-0.5">2〜13で割れない (666個)</div>
+          </button>
+
+          <button type="button" id="btn-min-7" onclick="setMinPrime(7)"
+            class="p-3 rounded-xl border-2 text-left transition-all cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-300">
+            <div class="font-extrabold text-sm sm:text-base flex items-center justify-between">
+              <span>7以上</span>
+              <span class="text-xs font-medium text-slate-400">拡張</span>
+            </div>
+            <div class="text-xs text-slate-500 mt-0.5">2, 3, 5で割れない (1339個)</div>
+          </button>
+        </div>
+      </section>
+
+      <!-- セクション2: 出題範囲（1000台〜9000台） -->
+      <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <label class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+            出題範囲（複数選択可）
+          </label>
+          <span id="selected-count-label" class="text-xs font-bold text-slate-600 tabular-nums">
+            対象: 666個
+          </span>
+        </div>
+
+        <!-- 範囲チップグリッド -->
+        <div id="range-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <!-- JavaScriptで動的に生成 -->
+        </div>
+      </section>
+
+      <!-- セクション3: 問題数 & 出題順 -->
+      <section class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm space-y-4">
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <label class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+              1セットの問題数
+            </label>
+            <span id="question-count-note" class="text-xs text-slate-400"></span>
+          </div>
+          <div id="count-selector" class="grid grid-cols-6 gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <!-- 5, 10, 15, 20, 25, 30問ボタン -->
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+          <div>
+            <div class="text-sm font-bold text-slate-800">出題順序</div>
+            <div class="text-xs text-slate-500" id="order-desc">シャッフルしてランダムに出題</div>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1">
+            <button type="button" id="btn-order-random" onclick="setOrderMode(true)"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-indigo-700 shadow-sm cursor-pointer">
+              ランダム
+            </button>
+            <button type="button" id="btn-order-asc" onclick="setOrderMode(false)"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900 cursor-pointer">
+              昇順
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- スタートボタン -->
+    <div class="mt-6 sticky bottom-4 z-10">
+      <button type="button" id="start-btn" onclick="startQuiz()"
+        class="w-full py-4 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-extrabold text-lg shadow-lg shadow-indigo-600/25 transition-all flex items-center justify-center gap-2 cursor-pointer">
+        <span>トレーニングを開始</span>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+
+  <!-- ==================== 2. スワイプ暗記カード画面 ==================== -->
+  <div id="quiz-screen" class="hidden w-full max-w-xl mx-auto px-4 py-4 sm:py-6 flex-1 flex flex-col justify-between min-h-screen">
+    <!-- 上部ヘッダー & プログレスバー -->
+    <div>
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <button type="button" onclick="returnToSetup()"
+          class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 active:scale-95 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
+          </svg>
+          設定に戻る
+        </button>
+
+        <div class="flex items-center gap-2">
+          <span id="quiz-range-badge" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-100 truncate max-w-[140px]">
+            全範囲
+          </span>
+          <span id="quiz-progress-text" class="text-sm font-extrabold text-slate-800 tabular-nums">
+            1 / 10 問目
+          </span>
+        </div>
+      </div>
+
+      <!-- プログレスバー -->
+      <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+        <div id="quiz-progress-bar" class="h-full bg-indigo-600 transition-all duration-300 ease-out rounded-full" style="width: 10%;"></div>
+      </div>
+    </div>
+
+    <!-- 中央：スワイプカードエリア -->
+    <div class="my-auto py-4 flex flex-col items-center justify-center relative overflow-hidden">
+      <!-- ドラッグ時の方向ヒント（カード背面にうっすら表示） -->
+      <div id="swipe-backdrop-hint" class="absolute inset-x-4 flex justify-between items-center pointer-events-none opacity-0 transition-opacity duration-150 px-6 text-indigo-400 font-bold text-sm">
+        <span id="hint-left">← スワイプで進む</span>
+        <span id="hint-right">スワイプで進む →</span>
+      </div>
+
+      <!-- メインフラッシュカード -->
+      <div id="flashcard"
+        class="swipe-card relative w-full aspect-[4/4.3] sm:aspect-[4/3.6] max-h-[440px] bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 flex flex-col justify-between items-center text-center cursor-grab active:cursor-grabbing">
+        
+        <!-- カード上部ステータス -->
+        <div class="w-full flex items-center justify-between min-h-[36px]">
+          <span id="card-step-badge" class="px-3 py-1 rounded-full text-xs font-extrabold tracking-wide bg-slate-100 text-slate-600">
+            QUESTION
+          </span>
+
+          <!-- Step 2でのみ表示される苦手マークボタン -->
+          <button type="button" id="star-toggle-btn" onclick="toggleStarCurrent(event)"
+            class="hidden items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition-all cursor-pointer active:scale-95 bg-slate-50 border-slate-200 text-slate-500 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-600">
+            <span id="star-icon" class="text-base leading-none">☆</span>
+            <span>苦手マーク</span>
+          </button>
+        </div>
+
+        <!-- カード中央コンテンツ（Step 1: 問題 / Step 2: 素因数分解） -->
+        <div id="card-center-content" class="my-auto w-full flex flex-col items-center justify-center">
+          <!-- JavaScriptで動的に描画 -->
+        </div>
+
+        <!-- カード下部ガイド -->
+        <div class="w-full pt-3 border-t border-slate-100 flex flex-col items-center">
+          <div id="card-bottom-cue" class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-indigo-600">
+            <svg class="w-4 h-4 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+            </svg>
+            <span>スワイプ（またはタップ）で素因数分解を表示</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 下部アクセシビリティ・補助ナビゲーション -->
+    <div class="pb-2">
+      <div class="flex items-center justify-between gap-3">
+        <button type="button" id="prev-card-btn" onclick="goToPrevCard()"
+          class="flex-1 py-3 px-4 rounded-2xl bg-white border border-slate-200 text-slate-700 font-bold text-sm hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none transition flex items-center justify-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M15 19l-7-7 7-7"/>
+          </svg>
+          <span>前の問題</span>
+        </button>
+
+        <button type="button" id="next-action-btn" onclick="advanceCardState(1)"
+          class="flex-[1.6] py-3 px-4 rounded-2xl bg-slate-900 text-white font-bold text-sm hover:bg-slate-800 active:scale-[0.98] transition flex items-center justify-center gap-1.5 cursor-pointer shadow-sm">
+          <span id="next-action-label">答えを見る</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5l7 7-7 7"/>
+          </svg>
+        </button>
+      </div>
+      <p class="text-center text-[11px] text-slate-400 mt-2.5 hidden sm:block">
+        キーボード操作: <kbd class="px-1.5 py-0.5 bg-slate-200/70 rounded text-slate-600 font-mono">Space</kbd> または <kbd class="px-1.5 py-0.5 bg-slate-200/70 rounded text-slate-600 font-mono">→</kbd> で進む / <kbd class="px-1.5 py-0.5 bg-slate-200/70 rounded text-slate-600 font-mono">←</kbd> で戻る
+      </p>
+    </div>
+  </div>
+
+
+  <!-- ==================== 3. 完了 / 振り返り画面 ==================== -->
+  <div id="result-screen" class="hidden w-full max-w-xl mx-auto px-4 py-6 sm:py-10 flex-1 flex flex-col">
+    <!-- 完了ヘッダーカード -->
+    <div class="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm text-center mb-5">
+      <div class="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 border border-emerald-100">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/>
+        </svg>
+      </div>
+      <h2 class="text-2xl font-black text-slate-900">セット完了！</h2>
+      <p id="result-summary-text" class="text-sm text-slate-500 mt-1">
+        10問の素因数分解を確認しました
+      </p>
+
+      <!-- アクションボタン群 -->
+      <div class="mt-5 space-y-2.5">
+        <button type="button" onclick="restartSameSettings()"
+          class="w-full py-3.5 px-5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-extrabold text-sm sm:text-base shadow-md shadow-indigo-600/20 transition cursor-pointer">
+          同じ設定でもう1セット
+        </button>
+
+        <button type="button" id="review-starred-btn" onclick="startStarredReview()"
+          class="w-full py-3.5 px-5 rounded-2xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none text-white font-extrabold text-sm sm:text-base shadow-md shadow-amber-500/20 transition cursor-pointer">
+          ★ 苦手マークのみ復習 (0問)
+        </button>
+
+        <button type="button" onclick="returnToSetup()"
+          class="w-full py-3 px-5 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 border border-slate-200 font-bold text-sm transition cursor-pointer">
+          範囲・問題数を変更
+        </button>
+      </div>
+    </div>
+
+    <!-- 今回の出題リスト一覧 -->
+    <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden flex-1 flex flex-col">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+        <h3 class="text-sm font-extrabold text-slate-800">今回の出題一覧</h3>
+        <span class="text-xs text-slate-500">タップで★切替</span>
+      </div>
+      <div id="result-list" class="divide-y divide-slate-100 max-h-[420px] overflow-y-auto">
+        <!-- JavaScriptで動的に生成 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知用コンテナ -->
+  <div id="toast-msg" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 text-white text-xs font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200">
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 数学エンジン：4桁合成数の生成と素因数分解
+     * ============================================================================
+     */
+
+    /**
+     * 整数 n を最小素因数 minPrime 以上で試し割り素因数分解する
+     * @param {number} n
+     * @param {number} minPrime
+     * @returns {number[]} 素因数の配列（昇順）
+     */
+    function factorize(n, minPrime) {
+      const factors = [];
+      let d = minPrime;
+      let temp = n;
+      while (d * d <= temp) {
+        while (temp % d === 0) {
+          factors.push(d);
+          temp = Math.floor(temp / d);
+        }
+        d += 2;
+      }
+      if (temp > 1) {
+        factors.push(temp);
+      }
+      return factors;
+    }
+
+    /**
+     * 素因数配列から指数表記（例: [17, 17, 17] -> "17³"）を生成する
+     * 重複する素因数がない場合は null を返す
+     * @param {number[]} factors
+     * @returns {string|null}
+     */
+    function formatExponents(factors) {
+      const counts = new Map();
+      let hasDuplicate = false;
+      for (const f of factors) {
+        const next = (counts.get(f) || 0) + 1;
+        if (next >= 2) hasDuplicate = true;
+        counts.set(f, next);
+      }
+      if (!hasDuplicate) return null;
+
+      const supMap = {
+        '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴',
+        '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹'
+      };
+      const toSup = (num) => String(num).split('').map(c => supMap[c] || c).join('');
+
+      const parts = [];
+      for (const [prime, exp] of counts.entries()) {
+        parts.push(exp > 1 ? `${prime}${toSup(exp)}` : `${prime}`);
+      }
+      return parts.join(' × ');
+    }
+
+    /**
+     * 1000〜9999の合成数データセットを構築する
+     * @param {number} minPrime (17 または 7)
+     */
+    function buildDataset(minPrime) {
+      const byRange = {
+        1000: [], 2000: [], 3000: [], 4000: [], 5000: [],
+        6000: [], 7000: [], 8000: [], 9000: []
+      };
+      const all = [];
+
+      // 17以上の場合は 3*5*7*11*13 = 15015、7以上の場合は 3*5 = 15 と互いに素な奇数のみ探索
+      const wheelMod = minPrime === 17 ? 15015 : 15;
+
+      const gcd = (a, b) => {
+        while (b !== 0) {
+          const t = b;
+          b = a % b;
+          a = t;
+        }
+        return a;
+      };
+
+      for (let n = 1001; n <= 9999; n += 2) {
+        if (gcd(n, wheelMod) !== 1) continue;
+        const factors = factorize(n, minPrime);
+        if (factors.length >= 2) {
+          const item = {
+            number: n,
+            factors: factors,
+            factorStr: factors.join(' × '),
+            exponentStr: formatExponents(factors),
+            rangeBase: Math.floor(n / 1000) * 1000
+          };
+          byRange[item.rangeBase].push(item);
+          all.push(item);
+        }
+      }
+
+      return { all, byRange };
+    }
+
+    // 起動時にデータセットをキャッシュ生成（高速計算のため数ミリ秒で完了）
+    const DATASETS = {
+      17: buildDataset(17),
+      7: buildDataset(7)
+    };
+
+
+    /**
+     * ============================================================================
+     * 2. アプリケーション状態管理
+     * ============================================================================
+     */
+    const state = {
+      minPrime: 17,                         // 17 または 7
+      selectedRanges: new Set(['ALL']),     // 'ALL' または 1000, 2000, ..., 9000
+      questionCount: 10,                    // 5, 10, 15, 20, 25, 30
+      isRandom: true,                       // true: ランダム, false: 昇順
+
+      // クイズ進行状態
+      sessionItems: [],                     // 今回の出題リスト
+      currentIndex: 0,                      // 現在の問題インデックス (0 ~ length-1)
+      cardStep: 1,                          // 1: 問題表示, 2: 素因数分解表示
+      starredNumbers: new Set(),            // 苦手マークされた数値のSet
+      isReviewMode: false,                  // 苦手復習モード中かどうか
+      isAnimating: false                    // トランジション中の二重操作防止フラグ
+    };
+
+
+    /**
+     * ============================================================================
+     * 3. 設定画面のUIレンダリングと操作
+     * ============================================================================
+     */
+    function showToast(message) {
+      const toast = document.getElementById('toast-msg');
+      toast.textContent = message;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function setMinPrime(val) {
+      state.minPrime = val;
+      const btn17 = document.getElementById('btn-min-17');
+      const btn7 = document.getElementById('btn-min-7');
+
+      if (val === 17) {
+        btn17.className = 'p-3 rounded-xl border-2 text-left transition-all cursor-pointer border-indigo-600 bg-indigo-50/60 text-indigo-950';
+        btn7.className = 'p-3 rounded-xl border-2 text-left transition-all cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-300';
+      } else {
+        btn7.className = 'p-3 rounded-xl border-2 text-left transition-all cursor-pointer border-indigo-600 bg-indigo-50/60 text-indigo-950';
+        btn17.className = 'p-3 rounded-xl border-2 text-left transition-all cursor-pointer border-slate-200 bg-white text-slate-700 hover:border-slate-300';
+      }
+
+      renderSetupUI();
+    }
+
+    function toggleRange(rangeKey) {
+      if (rangeKey === 'ALL') {
+        state.selectedRanges.clear();
+        state.selectedRanges.add('ALL');
+      } else {
+        state.selectedRanges.delete('ALL');
+        if (state.selectedRanges.has(rangeKey)) {
+          state.selectedRanges.delete(rangeKey);
+          // すべて解除された場合は「全範囲」に戻す
+          if (state.selectedRanges.size === 0) {
+            state.selectedRanges.add('ALL');
+          }
+        } else {
+          state.selectedRanges.add(rangeKey);
+          // 1000〜9000の9つすべてが選ばれたら「全範囲」に統合
+          if (state.selectedRanges.size === 9) {
+            state.selectedRanges.clear();
+            state.selectedRanges.add('ALL');
+          }
+        }
+      }
+      renderSetupUI();
+    }
+
+    function setQuestionCount(count) {
+      state.questionCount = count;
+      renderSetupUI();
+    }
+
+    function setOrderMode(isRandom) {
+      state.isRandom = isRandom;
+      const btnRand = document.getElementById('btn-order-random');
+      const btnAsc = document.getElementById('btn-order-asc');
+      const desc = document.getElementById('order-desc');
+
+      if (isRandom) {
+        btnRand.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-indigo-700 shadow-sm cursor-pointer';
+        btnAsc.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
+        desc.textContent = 'シャッフルしてランダムに出題';
+      } else {
+        btnAsc.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-indigo-700 shadow-sm cursor-pointer';
+        btnRand.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900 cursor-pointer';
+        desc.textContent = '小さい数字から順番に出題';
+      }
+    }
+
+    function getFilteredPool() {
+      const ds = DATASETS[state.minPrime];
+      if (state.selectedRanges.has('ALL')) {
+        return [...ds.all];
+      }
+      let pool = [];
+      for (let base = 1000; base <= 9000; base += 1000) {
+        if (state.selectedRanges.has(base)) {
+          pool = pool.concat(ds.byRange[base]);
+        }
+      }
+      return pool;
+    }
+
+    function getSelectedRangeLabel() {
+      if (state.isReviewMode) return '★ 苦手復習';
+      if (state.selectedRanges.has('ALL')) return '全範囲';
+      const sorted = Array.from(state.selectedRanges).sort((a, b) => a - b);
+      if (sorted.length === 1) return `${sorted[0]}台`;
+      if (sorted.length === 2) return `${sorted[0]}・${sorted[1]}台`;
+      return `${sorted[0]}台 他(${sorted.length}範囲)`;
+    }
+
+    function renderSetupUI() {
+      const ds = DATASETS[state.minPrime];
+      document.getElementById('total-pool-badge').textContent = `全${ds.all.length}個`;
+
+      // 範囲グリッド描画
+      const rangeGrid = document.getElementById('range-grid');
+      rangeGrid.innerHTML = '';
+
+      const ranges = [
+        { key: 'ALL', label: '全範囲', count: ds.all.length },
+        ...Array.from({ length: 9 }, (_, i) => {
+          const base = (i + 1) * 1000;
+          return { key: base, label: `${base}台`, count: ds.byRange[base].length };
+        })
+      ];
+
+      ranges.forEach(r => {
+        const isSelected = state.selectedRanges.has(r.key);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => toggleRange(r.key);
+        btn.className = isSelected
+          ? 'px-3 py-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 text-indigo-950 font-bold text-xs sm:text-sm flex items-center justify-between transition-all cursor-pointer shadow-2xs'
+          : 'px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-slate-300 font-semibold text-xs sm:text-sm flex items-center justify-between transition-all cursor-pointer';
+
+        btn.innerHTML = `
+          <span>${r.label}</span>
+          <span class="text-xs tabular-nums ${isSelected ? 'text-indigo-700 font-extrabold' : 'text-slate-400'}">(${r.count}個)</span>
+        `;
+        rangeGrid.appendChild(btn);
+      });
+
+      // 問題数ボタン描画
+      const countSelector = document.getElementById('count-selector');
+      countSelector.innerHTML = '';
+      [5, 10, 15, 20, 25, 30].forEach(cnt => {
+        const active = state.questionCount === cnt;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => setQuestionCount(cnt);
+        btn.className = active
+          ? 'py-2 rounded-lg text-xs sm:text-sm font-extrabold bg-white text-indigo-700 shadow-sm transition-all cursor-pointer tabular-nums'
+          : 'py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition-all cursor-pointer tabular-nums';
+        btn.textContent = `${cnt}問`;
+        countSelector.appendChild(btn);
+      });
+
+      // 対象数と注意書き更新
+      const pool = getFilteredPool();
+      document.getElementById('selected-count-label').textContent = `対象: ${pool.length}個`;
+      const actualCount = Math.min(state.questionCount, pool.length);
+      const noteEl = document.getElementById('question-count-note');
+      if (pool.length < state.questionCount) {
+        noteEl.textContent = `※対象が${pool.length}個のため全${actualCount}問出題`;
+      } else {
+        noteEl.textContent = `${actualCount}問を出題`;
+      }
+    }
+
+
+    /**
+     * ============================================================================
+     * 4. クイズ進行制御・スワイプカード描画
+     * ============================================================================
+     */
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startQuiz(customItems = null, isReview = false) {
+      state.isReviewMode = isReview;
+
+      if (customItems) {
+        state.sessionItems = state.isRandom ? shuffleArray(customItems) : [...customItems].sort((a, b) => a.number - b.number);
+      } else {
+        const pool = getFilteredPool();
+        if (pool.length === 0) {
+          showToast('出題対象がありません');
+          return;
+        }
+        const ordered = state.isRandom ? shuffleArray(pool) : pool.sort((a, b) => a.number - b.number);
+        state.sessionItems = ordered.slice(0, state.questionCount);
+      }
+
+      state.currentIndex = 0;
+      state.cardStep = 1;
+      if (!isReview) {
+        state.starredNumbers.clear();
+      }
+
+      switchScreen('quiz-screen');
+      renderCard('enter');
+    }
+
+    function switchScreen(screenId) {
+      ['setup-screen', 'quiz-screen', 'result-screen'].forEach(id => {
+        const el = document.getElementById(id);
+        if (id === screenId) {
+          el.classList.remove('hidden');
+        } else {
+          el.classList.add('hidden');
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    function returnToSetup() {
+      switchScreen('setup-screen');
+      renderSetupUI();
+    }
+
+    /**
+     * 現在のカード状態をレンダリングする
+     * @param {'none'|'enter'|'enter-prev'|'reveal'} animType
+     */
+    function renderCard(animType = 'none') {
+      const total = state.sessionItems.length;
+      const item = state.sessionItems[state.currentIndex];
+      if (!item) return;
+
+      // ヘッダー・プログレスバー更新
+      document.getElementById('quiz-range-badge').textContent = getSelectedRangeLabel();
+      document.getElementById('quiz-progress-text').textContent = `${state.currentIndex + 1} / ${total} 問目`;
+      const progressPercent = ((state.currentIndex + (state.cardStep === 2 ? 1 : 0.5)) / total) * 100;
+      document.getElementById('quiz-progress-bar').style.width = `${progressPercent}%`;
+
+      // カードDOM要素の取得・リセット
+      const card = document.getElementById('flashcard');
+      card.style.transform = '';
+      card.style.opacity = '';
+      card.classList.remove('animate-card-enter', 'animate-card-enter-prev');
+
+      if (animType === 'enter') {
+        void card.offsetWidth; // リフロー強制
+        card.classList.add('animate-card-enter');
+      } else if (animType === 'enter-prev') {
+        void card.offsetWidth;
+        card.classList.add('animate-card-enter-prev');
+      }
+
+      const stepBadge = document.getElementById('card-step-badge');
+      const starBtn = document.getElementById('star-toggle-btn');
+      const centerContent = document.getElementById('card-center-content');
+      const bottomCue = document.getElementById('card-bottom-cue');
+      const nextBtnLabel = document.getElementById('next-action-label');
+      const prevBtn = document.getElementById('prev-card-btn');
+
+      prevBtn.disabled = (state.currentIndex === 0 && state.cardStep === 1);
+
+      if (state.cardStep === 1) {
+        // --- STEP 1: 問題（4桁の合成数）表示 ---
+        card.classList.remove('border-indigo-300', 'bg-indigo-50/10');
+        card.classList.add('border-slate-200/90', 'bg-white');
+
+        stepBadge.textContent = 'QUESTION';
+        stepBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold tracking-wide bg-slate-100 text-slate-600';
+
+        starBtn.classList.add('hidden');
+        starBtn.classList.remove('inline-flex');
+
+        centerContent.innerHTML = `
+          <div class="text-xs font-bold text-slate-400 tracking-widest uppercase mb-2">Composite Number</div>
+          <div class="text-6xl sm:text-7xl font-black tracking-tight text-slate-900 tabular-nums select-none">
+            ${item.number}
+          </div>
+        `;
+
+        bottomCue.innerHTML = `
+          <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+          </svg>
+          <span class="text-indigo-600">スワイプ（またはタップ）で素因数分解を表示</span>
+        `;
+
+        nextBtnLabel.textContent = '答えを見る';
+      } else {
+        // --- STEP 2: 答え（素因数分解）表示 ---
+        card.classList.remove('border-slate-200/90', 'bg-white');
+        card.classList.add('border-indigo-300', 'bg-white');
+
+        stepBadge.textContent = 'FACTORIZATION';
+        stepBadge.className = 'px-3 py-1 rounded-full text-xs font-extrabold tracking-wide bg-indigo-600 text-white';
+
+        // 苦手マークボタン表示と状態反映
+        starBtn.classList.remove('hidden');
+        starBtn.classList.add('inline-flex');
+        updateStarButtonUI(item.number);
+
+        const animClass = animType === 'reveal' ? 'animate-reveal' : '';
+        const exponentHtml = item.exponentStr
+          ? `<div class="mt-2.5 inline-block px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-base sm:text-lg tabular-nums border border-indigo-100">= ${item.exponentStr}</div>`
+          : '';
+
+        // 素因数の文字数に応じてフォントサイズを自動調整
+        const factorFontSize = item.factorStr.length >= 13
+          ? 'text-3xl sm:text-4xl'
+          : 'text-4xl sm:text-5xl';
+
+        centerContent.innerHTML = `
+          <div class="${animClass} w-full flex flex-col items-center">
+            <div class="text-2xl sm:text-3xl font-extrabold text-slate-400 tabular-nums mb-1">
+              ${item.number}
+            </div>
+            <div class="w-10 h-0.5 bg-slate-200 rounded-full my-2"></div>
+            <div class="${factorFontSize} font-black text-indigo-950 tracking-tight tabular-nums leading-tight break-words">
+              ${item.factorStr}
+            </div>
+            ${exponentHtml}
+          </div>
+        `;
+
+        const isLast = state.currentIndex === total - 1;
+        bottomCue.innerHTML = `
+          <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 5l7 7-7 7M5 5l7 7-7 7"/>
+          </svg>
+          <span class="text-emerald-700">${isLast ? 'もう一度スワイプで結果一覧へ' : 'もう一度スワイプで次の問題へ'}</span>
+        `;
+
+        nextBtnLabel.textContent = isLast ? '結果を見る' : '次の問題へ';
+      }
+    }
+
+    function updateStarButtonUI(num) {
+      const starBtn = document.getElementById('star-toggle-btn');
+      const starIcon = document.getElementById('star-icon');
+      const isStarred = state.starredNumbers.has(num);
+
+      if (isStarred) {
+        starBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition-all cursor-pointer active:scale-95 bg-amber-50 border-amber-400 text-amber-700 shadow-2xs';
+        starIcon.textContent = '★';
+      } else {
+        starBtn.className = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition-all cursor-pointer active:scale-95 bg-slate-50 border-slate-200 text-slate-500 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-600';
+        starIcon.textContent = '☆';
+      }
+    }
+
+    function toggleStarCurrent(event) {
+      if (event) {
+        event.stopPropagation();
+      }
+      const item = state.sessionItems[state.currentIndex];
+      if (!item) return;
+
+      if (state.starredNumbers.has(item.number)) {
+        state.starredNumbers.delete(item.number);
+      } else {
+        state.starredNumbers.add(item.number);
+      }
+      updateStarButtonUI(item.number);
+    }
+
+    /**
+     * 次のステップへ進む（Step 1 -> Step 2 -> 次の問題 -> 完了画面）
+     * @param {number} direction スワイプ方向 (-1: 左, 1: 右)
+     */
+    function advanceCardState(direction = -1) {
+      if (state.isAnimating) return;
+
+      if (state.cardStep === 1) {
+        // Step 1 -> Step 2（素因数分解を表示）
+        state.cardStep = 2;
+        renderCard('reveal');
+      } else {
+        // Step 2 -> 次の問題へスライドアウト
+        state.isAnimating = true;
+        const card = document.getElementById('flashcard');
+        const flyX = direction >= 0 ? 120 : -120;
+        const rotateDeg = direction >= 0 ? 6 : -6;
+
+        card.style.transition = 'transform 0.22s cubic-bezier(0.4, 0, 1, 1), opacity 0.2s ease-out';
+        card.style.transform = `translateX(${flyX}%) rotate(${rotateDeg}deg)`;
+        card.style.opacity = '0';
+
+        setTimeout(() => {
+          card.style.transition = '';
+          state.isAnimating = false;
+
+          if (state.currentIndex + 1 < state.sessionItems.length) {
+            state.currentIndex += 1;
+            state.cardStep = 1;
+            renderCard('enter');
+          } else {
+            showCompletionScreen();
+          }
+        }, 210);
+      }
+    }
+
+    function goToPrevCard() {
+      if (state.isAnimating) return;
+
+      if (state.cardStep === 2) {
+        // 答え表示中なら問題表示に戻す
+        state.cardStep = 1;
+        renderCard('none');
+      } else if (state.currentIndex > 0) {
+        state.currentIndex -= 1;
+        state.cardStep = 1;
+        renderCard('enter-prev');
+      }
+    }
+
+
+    /**
+     * ============================================================================
+     * 5. タッチ＆ポインター物理スワイプ処理
+     * ============================================================================
+     */
+    function setupSwipePhysics() {
+      const card = document.getElementById('flashcard');
+      const backdropHint = document.getElementById('swipe-backdrop-hint');
+
+      let isDragging = false;
+      let startX = 0;
+      let startY = 0;
+      let currentDeltaX = 0;
+      let pointerId = null;
+
+      card.addEventListener('pointerdown', (e) => {
+        // 苦手マークボタン等のクリック時はドラッグ開始しない
+        if (e.target.closest('button') || state.isAnimating) return;
+
+        isDragging = true;
+        pointerId = e.pointerId;
+        startX = e.clientX;
+        startY = e.clientY;
+        currentDeltaX = 0;
+
+        card.setPointerCapture(pointerId);
+        card.style.transition = 'none';
+      });
+
+      card.addEventListener('pointermove', (e) => {
+        if (!isDragging || e.pointerId !== pointerId) return;
+
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        // 縦スクロール意図が強い場合はカード追従を抑制
+        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dx) < 12) {
+          return;
+        }
+
+        currentDeltaX = dx;
+        const rotate = dx * 0.045;
+        const opacity = Math.max(0.65, 1 - Math.abs(dx) / 550);
+
+        card.style.transform = `translateX(${dx}px) rotate(${rotate}deg)`;
+        card.style.opacity = `${opacity}`;
+
+        // 背面ヒントのフェードイン
+        const hintOpacity = Math.min(1, Math.abs(dx) / 60);
+        backdropHint.style.opacity = `${hintOpacity}`;
+      });
+
+      const handlePointerEnd = (e) => {
+        if (!isDragging || e.pointerId !== pointerId) return;
+        isDragging = false;
+        try {
+          card.releasePointerCapture(pointerId);
+        } catch (_) {}
+
+        backdropHint.style.opacity = '0';
+
+        const absDx = Math.abs(currentDeltaX);
+        const absDy = Math.abs(e.clientY - startY);
+
+        // スワイプ閾値（45px以上ドラッグ）またはクリーンなタップ（移動量10px未満）で次へ進行
+        if (absDx >= 45) {
+          const dir = currentDeltaX >= 0 ? 1 : -1;
+          card.style.transform = '';
+          card.style.opacity = '';
+          advanceCardState(dir);
+        } else if (absDx < 10 && absDy < 10) {
+          // タップ判定
+          card.style.transform = '';
+          card.style.opacity = '';
+          advanceCardState(-1);
+        } else {
+          // 閾値未満のドラッグはスプリングバックで元の位置へ戻す
+          card.style.transition = 'transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease';
+          card.style.transform = 'translateX(0px) rotate(0deg)';
+          card.style.opacity = '1';
+          setTimeout(() => {
+            if (!isDragging) card.style.transition = '';
+          }, 260);
+        }
+      };
+
+      card.addEventListener('pointerup', handlePointerEnd);
+      card.addEventListener('pointercancel', handlePointerEnd);
+
+      // キーボードショートカット対応
+      document.addEventListener('keydown', (e) => {
+        const quizVisible = !document.getElementById('quiz-screen').classList.contains('hidden');
+        if (!quizVisible) return;
+
+        if (e.key === 'ArrowRight' || e.key === ' ') {
+          e.preventDefault();
+          advanceCardState(-1);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          goToPrevCard();
+        } else if (e.key === 's' || e.key === 'S') {
+          if (state.cardStep === 2) {
+            toggleStarCurrent();
+          }
+        }
+      });
+    }
+
+
+    /**
+     * ============================================================================
+     * 6. 完了・振り返り画面
+     * ============================================================================
+     */
+    function showCompletionScreen() {
+      switchScreen('result-screen');
+
+      const total = state.sessionItems.length;
+      document.getElementById('result-summary-text').textContent =
+        `${getSelectedRangeLabel()} から ${total}問の素因数分解を確認しました`;
+
+      renderResultList();
+    }
+
+    function renderResultList() {
+      const listEl = document.getElementById('result-list');
+      listEl.innerHTML = '';
+
+      let starredCountInSession = 0;
+
+      state.sessionItems.forEach((item, idx) => {
+        const isStarred = state.starredNumbers.has(item.number);
+        if (isStarred) starredCountInSession++;
+
+        const row = document.createElement('div');
+        row.onclick = () => {
+          if (state.starredNumbers.has(item.number)) {
+            state.starredNumbers.delete(item.number);
+          } else {
+            state.starredNumbers.add(item.number);
+          }
+          renderResultList();
+        };
+
+        row.className = `px-5 py-3.5 flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+          isStarred ? 'bg-amber-50/70 hover:bg-amber-50' : 'hover:bg-slate-50'
+        }`;
+
+        const expBadge = item.exponentStr
+          ? `<span class="ml-2 text-xs font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">${item.exponentStr}</span>`
+          : '';
+
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="text-xs font-bold text-slate-400 w-5 tabular-nums">${idx + 1}.</span>
+            <span class="text-lg font-black text-slate-900 tabular-nums">${item.number}</span>
+            <span class="text-slate-300 font-bold">=</span>
+            <div class="text-sm sm:text-base font-extrabold text-indigo-950 tabular-nums truncate">
+              ${item.factorStr}${expBadge}
+            </div>
+          </div>
+          <span class="text-xl leading-none select-none ${isStarred ? 'text-amber-500' : 'text-slate-300'}">
+            ${isStarred ? '★' : '☆'}
+          </span>
+        `;
+        listEl.appendChild(row);
+      });
+
+      const reviewBtn = document.getElementById('review-starred-btn');
+      reviewBtn.textContent = `★ 苦手マークのみ復習 (${starredCountInSession}問)`;
+      reviewBtn.disabled = starredCountInSession === 0;
+    }
+
+    function restartSameSettings() {
+      startQuiz(null, false);
+    }
+
+    function startStarredReview() {
+      const starredItems = state.sessionItems.filter(item => state.starredNumbers.has(item.number));
+      if (starredItems.length === 0) return;
+      startQuiz(starredItems, true);
+    }
+
+
+    /**
+     * ============================================================================
+     * 7. 初期化
+     * ============================================================================
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSetupUI();
+      setupSwipePhysics();
+    });
+  </script>
+</body>
+</html>
